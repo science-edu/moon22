@@ -309,6 +309,22 @@
               <span>다시 시작</span>
             </button>
 
+            <!-- 학생 입장 QR코드 버튼 -->
+            <button
+              id="qrModalBtn"
+              type="button"
+              class="btn-space px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/50 text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-950/40 flex items-center gap-1.5"
+              title="학생 스마트폰 입장용 QR코드 열기"
+            >
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 19h2v2h-2zM19 14h2v2h-2z"></path>
+              </svg>
+              <span>학생 입장 QR</span>
+            </button>
+
             <!-- 데스크톱 음소거 버튼 -->
             <button
               id="muteBtnDesktop"
@@ -395,7 +411,403 @@
     </div>
   </div>
 
+  <!-- 학생 입장용 QR코드 안내 모달 -->
+  <div
+    id="qrModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="qrModalTitle"
+  >
+    <div class="modal-animate w-full max-w-lg bg-gradient-to-b from-slate-800 to-slate-900 border-2 border-emerald-400/60 rounded-3xl p-5 sm:p-7 text-center shadow-2xl relative overflow-hidden">
+      <!-- 상단 닫기 버튼 -->
+      <button
+        id="closeQrModalBtn"
+        type="button"
+        aria-label="QR코드 창 닫기"
+        class="btn-space absolute top-4 right-4 w-9 h-9 rounded-xl bg-slate-700/80 hover:bg-slate-600 text-slate-200 flex items-center justify-center text-lg font-bold"
+      >
+        ✕
+      </button>
+
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold mb-2">
+        <span>📱</span>
+        <span>교실 수업 참여 안내</span>
+      </div>
+
+      <h2 id="qrModalTitle" class="font-title text-2xl sm:text-3xl text-white mb-1">
+        학생 입장용 QR코드
+      </h2>
+      <p class="text-xs sm:text-sm text-slate-300 mb-4">
+        스마트폰 또는 태블릿 카메라로 아래 QR코드를 스캔하면<br class="hidden sm:inline" />
+        <strong class="text-amber-300">24장 달의 위상 카드게임</strong>에 바로 입장할 수 있습니다.
+      </p>
+
+      <!-- 고대비 흰색 QR코드 캔버스 박스 (프로젝터/스마트폰 스캔 최적화) -->
+      <div class="mx-auto w-56 h-56 sm:w-64 sm:h-64 bg-white rounded-2xl p-3.5 shadow-xl border-4 border-emerald-400/40 flex items-center justify-center mb-4">
+        <canvas id="qrCanvas" width="240" height="240" class="w-full h-full block rounded-lg"></canvas>
+      </div>
+
+      <!-- 접속 주소 확인 및 수정 입력창 -->
+      <div class="text-left mb-3">
+        <label for="qrUrlInput" class="block text-xs font-semibold text-slate-300 mb-1.5">
+          🔗 게임 접속 링크 (배포 주소 변경 시 직접 수정 가능)
+        </label>
+        <div class="flex items-center gap-2">
+          <input
+            id="qrUrlInput"
+            type="url"
+            spellcheck="false"
+            placeholder="https://..."
+            class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-slate-950/90 border border-slate-600 focus:border-emerald-400 focus:outline-none text-xs sm:text-sm text-emerald-200 font-mono"
+          />
+          <button
+            id="resetQrUrlBtn"
+            type="button"
+            title="현재 페이지 주소로 되돌리기"
+            class="btn-space px-2.5 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold shrink-0"
+          >
+            현재 주소
+          </button>
+        </div>
+        <p id="qrLocalWarning" class="hidden mt-1.5 text-[11px] text-amber-300/90 leading-snug">
+          ⚠️ 현재 로컬/미리보기 주소입니다. 학생 기기에서 접속하려면 웹에 배포한 URL을 위 입력칸에 붙여넣으세요.
+        </p>
+      </div>
+
+      <!-- 하단 액션 버튼 (링크 복사 / QR 이미지 저장) -->
+      <div class="grid grid-cols-2 gap-2.5 mt-4">
+        <button
+          id="copyUrlBtn"
+          type="button"
+          class="btn-space py-3 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 border border-slate-500/60 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5"
+        >
+          <span>📋</span>
+          <span id="copyUrlBtnText">링크 복사</span>
+        </button>
+        <button
+          id="downloadQrBtn"
+          type="button"
+          class="btn-space py-3 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg shadow-emerald-950/40 flex items-center justify-center gap-1.5"
+        >
+          <span>💾</span>
+          <span>QR 이미지 저장</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
+    /**
+     * =========================================================================
+     * 0. 오프라인/샌드박스 완벽 호환 순수 JS QR코드 생성 엔진 (Byte Mode, ECC-L/M)
+     * =========================================================================
+     */
+    const PureQRCode = (() => {
+      // GF(256) 갈루아 체 로그/지수 테이블 (원시 다항식 0x11d)
+      const EXP = new Array(512);
+      const LOG = new Array(256);
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        EXP[i] = x;
+        LOG[x] = i;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11d;
+      }
+      for (let i = 255; i < 512; i++) {
+        EXP[i] = EXP[i - 255];
+      }
+
+      function gfMul(a, b) {
+        if (a === 0 || b === 0) return 0;
+        return EXP[LOG[a] + LOG[b]];
+      }
+
+      function getGeneratorPoly(ecCount) {
+        let poly = [1];
+        for (let i = 0; i < ecCount; i++) {
+          const next = new Array(poly.length + 1).fill(0);
+          const factor = EXP[i];
+          for (let j = 0; j < poly.length; j++) {
+            next[j] ^= poly[j];
+            next[j + 1] ^= gfMul(poly[j], factor);
+          }
+          poly = next;
+        }
+        return poly;
+      }
+
+      function computeReedSolomon(data, ecCount) {
+        const gen = getGeneratorPoly(ecCount);
+        const res = new Array(ecCount).fill(0);
+        for (let i = 0; i < data.length; i++) {
+          const coef = data[i] ^ res[0];
+          res.shift();
+          res.push(0);
+          if (coef !== 0) {
+            for (let j = 0; j < ecCount; j++) {
+              res[j] ^= gfMul(gen[j + 1], coef);
+            }
+          }
+        }
+        return res;
+      }
+
+      // Version 1~10 (Error Correction Level L: [totalCodewords, ecPerBlock, numBlocks, alignCenters])
+      const VERSIONS = [
+        null,
+        { total: 26,  ec: 7,  blocks: 1, align: [] },           // V1 (21x21, cap 17B)
+        { total: 44,  ec: 10, blocks: 1, align: [6, 18] },      // V2 (25x25, cap 32B)
+        { total: 70,  ec: 15, blocks: 1, align: [6, 22] },      // V3 (29x29, cap 53B)
+        { total: 100, ec: 20, blocks: 1, align: [6, 26] },      // V4 (33x33, cap 78B)
+        { total: 134, ec: 26, blocks: 1, align: [6, 30] },      // V5 (37x37, cap 106B)
+        { total: 172, ec: 18, blocks: 2, align: [6, 34] },      // V6 (41x41, cap 134B)
+        { total: 196, ec: 20, blocks: 2, align: [6, 22, 38] },  // V7 (45x45, cap 154B)
+        { total: 242, ec: 24, blocks: 2, align: [6, 24, 42] },  // V8 (49x49, cap 192B)
+        { total: 292, ec: 30, blocks: 2, align: [6, 26, 46] },  // V9 (53x53, cap 230B)
+        { total: 346, ec: 18, blocks: 4, align: [6, 28, 50] }   // V10 (57x57, cap 271B)
+      ];
+
+      function utf8Bytes(str) {
+        const encoder = new TextEncoder();
+        return Array.from(encoder.encode(str));
+      }
+
+      function createMatrix(text) {
+        let bytes = utf8Bytes(text || 'https://science-edu.github.io/moon11/');
+        // 최대 270바이트 제한 (V10-L 수용 범위)
+        if (bytes.length > 270) {
+          bytes = bytes.slice(0, 270);
+        }
+
+        let ver = 1;
+        for (let v = 1; v < VERSIONS.length; v++) {
+          const info = VERSIONS[v];
+          const dataCap = info.total - info.ec * info.blocks;
+          const headerBytes = v <= 9 ? 2 : 3;
+          if (bytes.length + headerBytes <= dataCap) {
+            ver = v;
+            break;
+          }
+          if (v === VERSIONS.length - 1) ver = v;
+        }
+
+        const info = VERSIONS[ver];
+        const size = ver * 4 + 17;
+        const dataCap = info.total - info.ec * info.blocks;
+
+        // 비트 스트림 구성 (Byte mode = 0100)
+        const bits = [];
+        const pushBits = (val, len) => {
+          for (let i = len - 1; i >= 0; i--) {
+            bits.push((val >> i) & 1);
+          }
+        };
+
+        pushBits(0b0100, 4);
+        pushBits(bytes.length, ver <= 9 ? 8 : 16);
+        bytes.forEach((b) => pushBits(b, 8));
+
+        // Terminator & byte alignment
+        const maxBits = dataCap * 8;
+        for (let i = 0; i < 4 && bits.length < maxBits; i++) bits.push(0);
+        while (bits.length % 8 !== 0) bits.push(0);
+
+        // Pad codewords (0xEC, 0x11)
+        const codewords = [];
+        for (let i = 0; i < bits.length; i += 8) {
+          let b = 0;
+          for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+          codewords.push(b);
+        }
+        const pads = [0xec, 0x11];
+        let padIdx = 0;
+        while (codewords.length < dataCap) {
+          codewords.push(pads[padIdx % 2]);
+          padIdx++;
+        }
+
+        // 블록 분할 및 Reed-Solomon ECC 계산
+        const numBlocks = info.blocks;
+        const shortBlockLen = Math.floor(dataCap / numBlocks);
+        const longBlocks = dataCap % numBlocks;
+        const dataBlocks = [];
+        const ecBlocks = [];
+        let offset = 0;
+
+        for (let b = 0; b < numBlocks; b++) {
+          const len = shortBlockLen + (b >= numBlocks - longBlocks ? 1 : 0);
+          const slice = codewords.slice(offset, offset + len);
+          offset += len;
+          dataBlocks.push(slice);
+          ecBlocks.push(computeReedSolomon(slice, info.ec));
+        }
+
+        // 코드워드 인터리빙
+        const finalBytes = [];
+        const maxDataLen = shortBlockLen + (longBlocks > 0 ? 1 : 0);
+        for (let i = 0; i < maxDataLen; i++) {
+          for (let b = 0; b < numBlocks; b++) {
+            if (i < dataBlocks[b].length) finalBytes.push(dataBlocks[b][i]);
+          }
+        }
+        for (let i = 0; i < info.ec; i++) {
+          for (let b = 0; b < numBlocks; b++) {
+            finalBytes.push(ecBlocks[b][i]);
+          }
+        }
+
+        // 매트릭스 및 기능 패턴 배치
+        const grid = Array.from({ length: size }, () => new Array(size).fill(null));
+        const isFunc = Array.from({ length: size }, () => new Array(size).fill(false));
+
+        const setFunc = (r, c, val) => {
+          if (r >= 0 && r < size && c >= 0 && c < size) {
+            grid[r][c] = val ? 1 : 0;
+            isFunc[r][c] = true;
+          }
+        };
+
+        // Finder patterns + separators
+        const placeFinder = (row, col) => {
+          for (let r = -1; r <= 7; r++) {
+            for (let c = -1; c <= 7; c++) {
+              const rr = row + r;
+              const cc = col + c;
+              if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+              const inOuter = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+              const inInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+              const onBorder = r === 0 || r === 6 || c === 0 || c === 6;
+              setFunc(rr, cc, inOuter && (onBorder || inInner));
+            }
+          }
+        };
+
+        placeFinder(0, 0);
+        placeFinder(0, size - 7);
+        placeFinder(size - 7, 0);
+
+        // Alignment patterns
+        const centers = info.align;
+        for (let i = 0; i < centers.length; i++) {
+          for (let j = 0; j < centers.length; j++) {
+            const r = centers[i];
+            const c = centers[j];
+            if (isFunc[r][c]) continue;
+            for (let dr = -2; dr <= 2; dr++) {
+              for (let dc = -2; dc <= 2; dc++) {
+                const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+                setFunc(r + dr, c + dc, dark);
+              }
+            }
+          }
+        }
+
+        // Timing patterns
+        for (let i = 8; i < size - 8; i++) {
+          if (!isFunc[6][i]) setFunc(6, i, i % 2 === 0);
+          if (!isFunc[i][6]) setFunc(i, 6, i % 2 === 0);
+        }
+
+        // Dark module & Format info placeholders
+        setFunc(size - 8, 8, true);
+        for (let i = 0; i < 9; i++) {
+          if (!isFunc[8][i]) setFunc(8, i, false);
+          if (!isFunc[i][8]) setFunc(i, 8, false);
+        }
+        for (let i = 0; i < 8; i++) {
+          setFunc(8, size - 1 - i, false);
+          setFunc(size - 1 - i, 8, false);
+        }
+
+        // Version info (V7+)
+        if (ver >= 7) {
+          const VERSION_BITS = {
+            7: 0x07c94,
+            8: 0x085bc,
+            9: 0x09a99,
+            10: 0x0a4d3
+          };
+          const vBits = VERSION_BITS[ver];
+          for (let i = 0; i < 18; i++) {
+            const bit = ((vBits >> i) & 1) === 1;
+            const r = Math.floor(i / 3);
+            const c = size - 11 + (i % 3);
+            setFunc(r, c, bit);
+            setFunc(c, r, bit);
+          }
+        }
+
+        // 지그재그 데이터 배치 + Mask 0 ((r + c) % 2 === 0) 적용
+        const allBits = [];
+        finalBytes.forEach((b) => {
+          for (let i = 7; i >= 0; i--) allBits.push((b >> i) & 1);
+        });
+
+        let bitIdx = 0;
+        let upward = true;
+        for (let col = size - 1; col >= 1; col -= 2) {
+          if (col === 6) col--;
+          for (let i = 0; i < size; i++) {
+            const row = upward ? size - 1 - i : i;
+            for (let dx = 0; dx < 2; dx++) {
+              const c = col - dx;
+              if (!isFunc[row][c]) {
+                const rawBit = bitIdx < allBits.length ? allBits[bitIdx++] : 0;
+                const mask = (row + c) % 2 === 0 ? 1 : 0;
+                grid[row][c] = rawBit ^ mask;
+              }
+            }
+          }
+          upward = !upward;
+        }
+
+        // Format info for ECC Level L (01) + Mask 0 (000) -> 0x77c4
+        const formatBits = 0x77c4;
+        for (let i = 0; i <= 5; i++) setFunc(8, i, ((formatBits >> i) & 1) === 1);
+        setFunc(8, 7, ((formatBits >> 6) & 1) === 1);
+        setFunc(8, 8, ((formatBits >> 7) & 1) === 1);
+        setFunc(7, 8, ((formatBits >> 8) & 1) === 1);
+        for (let i = 9; i < 15; i++) setFunc(14 - i, 8, ((formatBits >> i) & 1) === 1);
+
+        for (let i = 0; i < 8; i++) setFunc(size - 1 - i, 8, ((formatBits >> i) & 1) === 1);
+        for (let i = 8; i < 15; i++) setFunc(8, size - 15 + i, ((formatBits >> i) & 1) === 1);
+
+        return grid;
+      }
+
+      function renderToCanvas(canvas, text) {
+        const matrix = createMatrix(text);
+        const count = matrix.length;
+        const quietZone = 2;
+        const totalModules = count + quietZone * 2;
+        const canvasSize = 480; // 고해상도 출력 (저장 및 스캔 선명도 확보)
+        canvas.width = canvasSize;
+        canvas.height = canvasSize;
+
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvasSize, canvasSize);
+
+        const cellSize = canvasSize / totalModules;
+        ctx.fillStyle = '#0f172a'; // 짙은 네이비/블랙 고대비 색상
+
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (matrix[r][c] === 1) {
+              const x = Math.floor((c + quietZone) * cellSize);
+              const y = Math.floor((r + quietZone) * cellSize);
+              const w = Math.ceil((c + quietZone + 1) * cellSize) - x;
+              const h = Math.ceil((r + quietZone + 1) * cellSize) - y;
+              ctx.fillRect(x, y, w, h);
+            }
+          }
+        }
+      }
+
+      return { renderToCanvas };
+    })();
+
     /**
      * =========================================================================
      * 1. Web Audio API 효과음 합성기 (외부 파일 없이 깔끔한 사운드 생성)
@@ -1199,6 +1611,131 @@
     });
     document.getElementById('muteBtnMobile').addEventListener('click', handleMuteToggle);
     document.getElementById('muteBtnDesktop').addEventListener('click', handleMuteToggle);
+
+    /**
+     * =========================================================================
+     * 4. 학생 입장용 QR코드 모달 제어 로직
+     * =========================================================================
+     */
+    const qrModal = document.getElementById('qrModal');
+    const qrModalBtn = document.getElementById('qrModalBtn');
+    const closeQrModalBtn = document.getElementById('closeQrModalBtn');
+    const qrCanvas = document.getElementById('qrCanvas');
+    const qrUrlInput = document.getElementById('qrUrlInput');
+    const resetQrUrlBtn = document.getElementById('resetQrUrlBtn');
+    const copyUrlBtn = document.getElementById('copyUrlBtn');
+    const copyUrlBtnText = document.getElementById('copyUrlBtnText');
+    const downloadQrBtn = document.getElementById('downloadQrBtn');
+    const qrLocalWarning = document.getElementById('qrLocalWarning');
+
+    function getDefaultGameUrl() {
+      const href = window.location.href;
+      // file:// 또는 about:srcdoc 등 샌드박스 환경일 경우 안내와 함께 현재 주소 반환
+      return href;
+    }
+
+    function updateQrCodeDisplay(urlValue) {
+      const targetUrl = (urlValue || '').trim() || getDefaultGameUrl();
+      PureQRCode.renderToCanvas(qrCanvas, targetUrl);
+
+      // 로컬 파일/미리보기 환경 안내 표시 여부
+      const isLocalOrSandbox =
+        targetUrl.startsWith('file://') ||
+        targetUrl.startsWith('about:') ||
+        targetUrl.startsWith('blob:') ||
+        targetUrl.includes('localhost') ||
+        targetUrl.includes('127.0.0.1');
+
+      if (isLocalOrSandbox) {
+        qrLocalWarning.classList.remove('hidden');
+      } else {
+        qrLocalWarning.classList.add('hidden');
+      }
+    }
+
+    function openQrModal() {
+      sfx.playFlip();
+      const currentUrl = getDefaultGameUrl();
+      if (!qrUrlInput.value) {
+        qrUrlInput.value = currentUrl;
+      }
+      updateQrCodeDisplay(qrUrlInput.value);
+      qrModal.classList.remove('hidden');
+      qrModal.classList.add('flex');
+    }
+
+    function closeQrModal() {
+      qrModal.classList.add('hidden');
+      qrModal.classList.remove('flex');
+    }
+
+    qrModalBtn.addEventListener('click', openQrModal);
+    closeQrModalBtn.addEventListener('click', closeQrModal);
+
+    // 모달 바깥 영역 클릭 시 닫기
+    qrModal.addEventListener('click', (e) => {
+      if (e.target === qrModal) {
+        closeQrModal();
+      }
+    });
+
+    // ESC 키로 모달 닫기
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !qrModal.classList.contains('hidden')) {
+        closeQrModal();
+      }
+    });
+
+    // 주소 입력 시 실시간 QR코드 재생성
+    qrUrlInput.addEventListener('input', (e) => {
+      updateQrCodeDisplay(e.target.value);
+    });
+
+    // 현재 페이지 주소로 초기화
+    resetQrUrlBtn.addEventListener('click', () => {
+      sfx.playFlip();
+      qrUrlInput.value = getDefaultGameUrl();
+      updateQrCodeDisplay(qrUrlInput.value);
+    });
+
+    // 링크 복사 (iFrame/모바일 호환 fallback 포함)
+    copyUrlBtn.addEventListener('click', () => {
+      const textToCopy = qrUrlInput.value.trim();
+      if (!textToCopy) return;
+
+      qrUrlInput.select();
+      qrUrlInput.setSelectionRange(0, 99999);
+
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch (err) {
+        copied = false;
+      }
+
+      if (!copied && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(textToCopy).catch(() => {});
+      }
+
+      sfx.playMatch();
+      copyUrlBtnText.textContent = '복사 완료!';
+      copyUrlBtn.classList.add('border-emerald-400', 'text-emerald-300');
+      setTimeout(() => {
+        copyUrlBtnText.textContent = '링크 복사';
+        copyUrlBtn.classList.remove('border-emerald-400', 'text-emerald-300');
+      }, 1800);
+    });
+
+    // QR코드 이미지(PNG) 저장
+    downloadQrBtn.addEventListener('click', () => {
+      sfx.playFlip();
+      const link = document.createElement('a');
+      link.download = '달의위상_24장_카드게임_입장QR.png';
+      link.href = qrCanvas.toDataURL('image/png');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    });
 
     // 페이지 로드 시 실행
     window.addEventListener('DOMContentLoaded', () => {
