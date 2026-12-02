@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>달의 위상과 천문 현상 - 24장 메모리 매칭 게임</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans KR & Jua -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-space-top: #070b19;
+      --bg-space-mid: #0f172a;
+      --bg-space-bot: #1e1b4b;
+      --card-back-1: #1e293b;
+      --card-back-2: #312e81;
+      --accent-gold: #fbbf24;
+      --accent-emerald: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background: radial-gradient(ellipse at top, #1b254b 0%, #0b1026 55%, #050814 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    .font-title {
+      font-family: 'Jua', 'Noto Sans KR', sans-serif;
+    }
+
+    /* 반짝이는 밤하늘 별 배경 */
+    .stars-container {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .star {
+      position: absolute;
+      background-color: #ffffff;
+      border-radius: 50%;
+      opacity: 0.7;
+      animation: twinkle var(--duration, 3s) infinite ease-in-out;
+      animation-delay: var(--delay, 0s);
+    }
+
+    @keyframes twinkle {
+      0%, 100% {
+        opacity: 0.2;
+        transform: scale(0.85);
+      }
+      50% {
+        opacity: 0.95;
+        transform: scale(1.2);
+      }
+    }
+
+    /* 3D 카드 플립 컨테이너 */
+    .card-scene {
+      perspective: 1000px;
+      aspect-ratio: 3 / 3.4;
+      width: 100%;
+    }
+
+    @media (min-width: 1024px) {
+      .card-scene {
+        aspect-ratio: 1 / 1.08;
+      }
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      text-align: center;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+      cursor: pointer;
+    }
+
+    .card-scene.is-flipped .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      border-radius: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      transition: box-shadow 0.3s ease, border-color 0.3s ease;
+    }
+
+    /* 카드 뒷면 (달과 별 패턴) */
+    .card-back {
+      background: linear-gradient(145deg, #1e293b 0%, #1e1b4b 60%, #0f172a 100%);
+      border: 2px solid rgba(148, 163, 184, 0.25);
+      overflow: hidden;
+    }
+
+    .card-back::before {
+      content: '';
+      position: absolute;
+      inset: 6px;
+      border-radius: 0.65rem;
+      border: 1px dashed rgba(251, 191, 36, 0.28);
+      pointer-events: none;
+    }
+
+    .card-scene:not(.is-flipped):not(.is-matched):hover .card-back {
+      border-color: rgba(251, 191, 36, 0.65);
+      box-shadow: 0 10px 24px -4px rgba(251, 191, 36, 0.2), 0 0 12px rgba(251, 191, 36, 0.15);
+      transform: translateY(-2px);
+    }
+
+    /* 카드 앞면 */
+    .card-front {
+      transform: rotateY(180deg);
+      background: linear-gradient(160deg, #131c36 0%, #0c1326 100%);
+      border: 2px solid rgba(99, 102, 241, 0.35);
+      padding: 0.5rem;
+    }
+
+    /* 그림 카드 앞면 스타일 */
+    .card-front.type-image {
+      background: radial-gradient(circle at center, #192447 0%, #0a0f21 100%);
+    }
+
+    /* 용어 카드 앞면 스타일 */
+    .card-front.type-term {
+      background: linear-gradient(155deg, #1e293b 0%, #111827 100%);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    /* 매칭 성공 상태 */
+    .card-scene.is-matched .card-front {
+      border: 2.5px solid #10b981;
+      background: linear-gradient(155deg, #064e3b 0%, #062c24 100%);
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.45);
+    }
+
+    .card-scene.is-matched .card-inner {
+      cursor: default;
+      animation: matchPop 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    @keyframes matchPop {
+      0% { transform: rotateY(180deg) scale(1); }
+      50% { transform: rotateY(180deg) scale(1.07); }
+      100% { transform: rotateY(180deg) scale(1); }
+    }
+
+    /* 오답 흔들림 애니메이션 */
+    .card-scene.is-wrong .card-inner {
+      animation: wrongShake 0.45s ease-in-out;
+    }
+
+    .card-scene.is-wrong .card-front {
+      border-color: #f43f5e;
+      box-shadow: 0 0 16px rgba(244, 63, 94, 0.45);
+    }
+
+    @keyframes wrongShake {
+      0%, 100% { transform: rotateY(180deg) translateX(0); }
+      20% { transform: rotateY(180deg) translateX(-6px); }
+      40% { transform: rotateY(180deg) translateX(6px); }
+      60% { transform: rotateY(180deg) translateX(-4px); }
+      80% { transform: rotateY(180deg) translateX(4px); }
+    }
+
+    /* 버튼 스타일 */
+    .btn-space {
+      transition: all 0.2s ease;
+    }
+    .btn-space:active {
+      transform: scale(0.96);
+    }
+
+    /* 축하 모달 애니메이션 */
+    @keyframes modalFadeIn {
+      from {
+        opacity: 0;
+        transform: scale(0.9) translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .modal-animate {
+      animation: modalFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-400 selection:text-slate-900">
+
+  <!-- 밤하늘 별빛 배경 -->
+  <div id="starsContainer" class="stars-container" aria-hidden="true"></div>
+
+  <!-- 메인 앱 래퍼 -->
+  <div class="relative z-10 max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col min-h-screen">
+
+    <!-- 상단 헤더 & 컨트롤 바 -->
+    <header class="w-full bg-slate-900/75 backdrop-blur-md border border-slate-700/60 rounded-2xl p-3.5 sm:p-4 mb-4 sm:mb-5 shadow-xl">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+
+        <!-- 타이틀 영역 -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5 sm:gap-3">
+            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
+              <!-- 달 아이콘 -->
+              <svg class="w-6 h-6 sm:w-7 sm:h-7 text-slate-900" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="font-title text-xl sm:text-2xl text-amber-300 tracking-wide leading-tight">
+                달의 위상 &amp; 천문 현상 매칭
+              </h1>
+              <p class="text-xs sm:text-sm text-slate-300">
+                그림 카드와 천문 용어 카드를 짝지어 보세요! (총 24장 / 12쌍)
+              </p>
+            </div>
+          </div>
+
+          <!-- 모바일용 음소거 버튼 -->
+          <button
+            id="muteBtnMobile"
+            type="button"
+            title="소리 켜기/끄기"
+            class="lg:hidden btn-space p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/70 text-slate-200"
+            aria-label="소리 켜기/끄기"
+          >
+            <span class="sound-icon">🔊</span>
+          </button>
+        </div>
+
+        <!-- 상태 표시줄 및 컨트롤 버튼 -->
+        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-2.5">
+
+          <!-- 통계 배지 그룹 -->
+          <div class="flex items-center gap-2 bg-slate-950/70 border border-slate-700/70 rounded-xl px-3 py-1.5 text-xs sm:text-sm">
+            <div class="flex items-center gap-1.5 pr-2.5 border-r border-slate-700">
+              <span class="text-slate-400">⏱️ 시간</span>
+              <span id="timerDisplay" class="font-bold text-amber-300 tabular-nums">00:00</span>
+            </div>
+            <div class="flex items-center gap-1.5 pr-2.5 border-r border-slate-700">
+              <span class="text-slate-400">🔄 시도</span>
+              <span id="movesDisplay" class="font-bold text-sky-300 tabular-nums">0회</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-400">✨ 성공</span>
+              <span id="matchesDisplay" class="font-bold text-emerald-400 tabular-nums">0 / 12</span>
+            </div>
+          </div>
+
+          <!-- 액션 버튼 그룹 -->
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <!-- 3초 미리보기 버튼 -->
+            <button
+              id="peekBtn"
+              type="button"
+              class="btn-space px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold shadow-md shadow-indigo-900/40 flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <span>👁️</span>
+              <span id="peekBtnText">3초 미리보기</span>
+            </button>
+
+            <!-- 정답 전체 보기 토글 버튼 -->
+            <button
+              id="studyToggleBtn"
+              type="button"
+              class="btn-space px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5"
+            >
+              <span>📖</span>
+              <span id="studyToggleText">정답 확인</span>
+            </button>
+
+            <!-- 다시 시작 버튼 -->
+            <button
+              id="restartBtn"
+              type="button"
+              class="btn-space px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold shadow-md shadow-amber-900/30 flex items-center gap-1.5"
+            >
+              <span>↻</span>
+              <span>다시 시작</span>
+            </button>
+
+            <!-- 데스크톱 음소거 버튼 -->
+            <button
+              id="muteBtnDesktop"
+              type="button"
+              title="소리 켜기/끄기"
+              class="hidden lg:flex btn-space p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 items-center justify-center"
+              aria-label="소리 켜기/끄기"
+            >
+              <span class="sound-icon text-base">🔊</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 안내/피드백 메시지 바 -->
+      <div id="statusBanner" class="mt-2.5 pt-2 border-t border-slate-800/90 flex items-center justify-between text-xs text-slate-300">
+        <span id="statusMessage">💡 카드를 클릭하여 뒤집어 보세요. 그림과 알맞은 천문 용어를 짝지으면 성공입니다!</span>
+        <span class="hidden sm:inline text-slate-400">남중·관측 기준: 우리나라(북반구)</span>
+      </div>
+    </header>
+
+    <!-- 24장 카드 그리드 영역 (모바일 3열x8행, 태블릿 4열x6행, 데스크톱 6열x4행) -->
+    <main class="flex-1 flex items-center justify-center">
+      <div
+        id="cardGrid"
+        class="w-full grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3.5"
+        role="grid"
+        aria-label="달의 위상 메모리 카드 보드"
+      >
+        <!-- 자바스크립트로 24장 카드가 렌더링됩니다 -->
+      </div>
+    </main>
+
+    <!-- 하단 간단한 학습 팁 푸터 -->
+    <footer class="mt-5 text-center text-xs text-slate-400 pb-2">
+      지구과학 학습용 메모리 카드 게임 · 상현달은 오른쪽 반달, 하현달은 왼쪽 반달입니다.
+    </footer>
+  </div>
+
+  <!-- 게임 클리어 축하 모달 -->
+  <div
+    id="winModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="winModalTitle"
+  >
+    <div class="modal-animate w-full max-w-md bg-gradient-to-b from-slate-800 to-slate-900 border-2 border-amber-400/60 rounded-3xl p-6 sm:p-7 text-center shadow-2xl relative overflow-hidden">
+      <!-- 상단 빛 효과 -->
+      <div class="absolute -top-20 left-1/2 -translate-x-1/2 w-64 h-40 bg-amber-400/20 blur-3xl pointer-events-none"></div>
+
+      <div class="text-5xl mb-2">🌕✨</div>
+      <h2 id="winModalTitle" class="font-title text-2xl sm:text-3xl text-amber-300 mb-1">
+        모든 짝을 맞췄습니다!
+      </h2>
+      <p class="text-sm text-slate-300 mb-5">
+        달의 위상과 천문 현상을 완벽하게 마스터했어요!
+      </p>
+
+      <!-- 별점 표시 -->
+      <div id="starRating" class="flex justify-center gap-2 text-3xl mb-5" aria-label="별점 평가">
+        ⭐⭐⭐
+      </div>
+
+      <!-- 결과 요약 카드 -->
+      <div class="grid grid-cols-2 gap-3 bg-slate-950/70 border border-slate-700/80 rounded-2xl p-4 mb-6">
+        <div class="flex flex-col items-center">
+          <span class="text-xs text-slate-400 mb-1">총 걸린 시간</span>
+          <span id="finalTime" class="text-xl font-bold text-amber-300">00:00</span>
+        </div>
+        <div class="flex flex-col items-center border-l border-slate-800">
+          <span class="text-xs text-slate-400 mb-1">총 시도 횟수</span>
+          <span id="finalMoves" class="text-xl font-bold text-sky-300">0회</span>
+        </div>
+      </div>
+
+      <button
+        id="playAgainBtn"
+        type="button"
+        class="btn-space w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-extrabold text-base shadow-lg shadow-amber-500/25"
+      >
+        🚀 새 게임 시작하기
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. Web Audio API 효과음 합성기 (외부 파일 없이 깔끔한 사운드 생성)
+     * =========================================================================
+     */
+    class SoundEffects {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) {
+            this.ctx = new AudioContext();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playTone(freq, type = 'sine', duration = 0.15, volume = 0.15, delay = 0) {
+        if (this.muted) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (e) {
+          // 오디오 재생 차단 예외 무시
+        }
+      }
+
+      playFlip() {
+        this.playTone(520, 'triangle', 0.09, 0.12);
+      }
+
+      playMatch() {
+        this.playTone(587.33, 'sine', 0.16, 0.16, 0);     // D5
+        this.playTone(880.00, 'sine', 0.26, 0.18, 0.09);  // A5
+      }
+
+      playWrong() {
+        this.playTone(230, 'sawtooth', 0.16, 0.09, 0);
+        this.playTone(185, 'sawtooth', 0.22, 0.09, 0.1);
+      }
+
+      playWin() {
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        notes.forEach((n, idx) => {
+          this.playTone(n, 'triangle', 0.32, 0.18, idx * 0.11);
+        });
+      }
+    }
+
+    const sfx = new SoundEffects();
+
+    /**
+     * =========================================================================
+     * 2. 달의 위상 및 천문 현상 12쌍 데이터 & 고품질 SVG 그래픽 생성
+     * =========================================================================
+     */
+    const LIT_COLOR = '#fde047';   // 달의 밝은 면 (선명한 노란빛)
+    const DARK_COLOR = '#1e293b';  // 달의 어두운 면 (짙은 남색)
+    const STROKE_COLOR = '#94a3b8';
+
+    /**
+     * 달 위상 SVG 헬퍼 (북반구 기준)
+     * @param {string} type - 'new' | 'waxing-crescent' | 'first-quarter' | 'waxing-gibbous' | 'full' | 'waning-gibbous' | 'third-quarter' | 'waning-crescent'
+     */
+    function createMoonPhaseSVG(type) {
+      const r = 38;
+      const cx = 50;
+      const cy = 50;
+
+      // 달 표면 크레이터 장식 (밝은 면 위에 은은하게 표시)
+      const craters = `
+        <g fill="#eab308" opacity="0.32">
+          <circle cx="38" cy="36" r="4.5" />
+          <circle cx="62" cy="42" r="5.5" />
+          <circle cx="46" cy="63" r="4" />
+          <circle cx="58" cy="65" r="2.8" />
+          <circle cx="35" cy="52" r="2.5" />
+        </g>
+      `;
+
+      let litPath = '';
+
+      switch (type) {
+        case 'new': // 삭: 전체가 어두움 (은은한 테두리만)
+          return `
+            <svg viewBox="0 0 100 100" class="w-full h-full max-w-[88px] max-h-[88px]">
+              <circle cx="${cx}" cy="${cy}" r="${r}" fill="#0f172a" stroke="#475569" stroke-width="2" stroke-dasharray="4 3" />
+              <circle cx="${cx}" cy="${cy}" r="${r - 4}" fill="none" stroke="#334155" stroke-width="1" />
+            </svg>
+          `;
+
+        case 'full': // 망(보름달): 전체가 밝음
+          return `
+            <svg viewBox="0 0 100 100" class="w-full h-full max-w-[88px] max-h-[88px]">
+              <defs>
+                <radialGradient id="fullGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="70%" stop-color="#fef08a" />
+                  <stop offset="100%" stop-color="#facc15" />
+                </radialGradient>
+              </defs>
+              <circle cx="${cx}" cy="${cy}" r="${r + 4}" fill="#fde047" opacity="0.18" />
+              <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#fullGlow)" stroke="#fef08a" stroke-width="1.5" />
+              ${craters}
+            </svg>
+          `;
+
+        case 'waxing-crescent': // 초승달: 오른쪽 얇은 눈썹 모양
+          // 위(50,12) -> 오른쪽 반원(sweep=1) -> 아래(50,88) -> 안쪽 타원(rx=22, sweep=0) -> 위(50,12)
+          litPath = `M ${cx} ${cy - r} A ${r} ${r} 0 0 1 ${cx} ${cy + r} A 22 ${r} 0 0 0 ${cx} ${cy - r} Z`;
+          break;
+
+        case 'first-quarter': // 상현달: 오른쪽 반달
+          litPath = `M ${cx} ${cy - r} A ${r} ${r} 0 0 1 ${cx} ${cy + r} L ${cx} ${cy - r} Z`;
+          break;
+
+        case 'waxing-gibbous': // 상현망간의 달: 오른쪽이 볼록한 달
+          // 위(50,12) -> 오른쪽 반원(sweep=1) -> 아래(50,88) -> 왼쪽 볼록 타원(rx=20, sweep=1) -> 위(50,12)
+          litPath = `M ${cx} ${cy - r} A ${r} ${r} 0 0 1 ${cx} ${cy + r} A 20 ${r} 0 0 1 ${cx} ${cy - r} Z`;
+          break;
+
+        case 'waning-gibbous': // 하현망간의 달: 왼쪽이 볼록한 달
+          // 위(50,12) -> 왼쪽 반원(sweep=0) -> 아래(50,88) -> 오른쪽 볼록 타원(rx=20, sweep=0) -> 위(50,12)
+          litPath = `M ${cx} ${cy - r} A ${r} ${r} 0 0 0 ${cx} ${cy + r} A 20 ${r} 0 0 0 ${cx} ${cy - r} Z`;
+          break;
+
+        case 'third-quarter': // 하현달: 왼쪽 반달
+          litPath = `M ${cx} ${cy - r} A ${r} ${r} 0 0 0 ${cx} ${cy + r} L ${cx} ${cy - r} Z`;
+          break;
+
+        case 'waning-crescent': // 그믐달: 왼쪽 얇은 눈썹 모양
+          litPath = `M ${cx} ${cy - r} A ${r} ${r} 0 0 0 ${cx} ${cy + r} A 22 ${r} 0 0 1 ${cx} ${cy - r} Z`;
+          break;
+      }
+
+      const clipId = `clip-${type}`;
+      return `
+        <svg viewBox="0 0 100 100" class="w-full h-full max-w-[88px] max-h-[88px]">
+          <defs>
+            <clipPath id="${clipId}">
+              <path d="${litPath}" />
+            </clipPath>
+          </defs>
+          <!-- 어두운 달 배경 -->
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="${DARK_COLOR}" stroke="${STROKE_COLOR}" stroke-width="1.5" />
+          <!-- 밝은 부분 -->
+          <path d="${litPath}" fill="${LIT_COLOR}" />
+          <!-- 밝은 부분 내부 크레이터 -->
+          <g clip-path="url(#${clipId})">
+            ${craters}
+          </g>
+          <!-- 외곽선 정리 -->
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#cbd5e1" stroke-width="1.2" opacity="0.6" />
+        </svg>
+      `;
+    }
+
+    /**
+     * 천문 현상 4종 SVG (개기일식, 금환일식, 개기월식, 동주기 자전)
+     */
+    function createPhenomenonSVG(type) {
+      switch (type) {
+        case 'total-solar-eclipse': // 개기일식 (코로나 + 검은 달)
+          return `
+            <svg viewBox="0 0 100 100" class="w-full h-full max-w-[90px] max-h-[90px]">
+              <defs>
+                <radialGradient id="coronaGrad" cx="50%" cy="50%" r="50%">
+                  <stop offset="48%" stop-color="#ffffff" stop-opacity="0.95" />
+                  <stop offset="68%" stop-color="#bae6fd" stop-opacity="0.45" />
+                  <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+              <!-- 태양 코로나 광채 -->
+              <circle cx="50" cy="50" r="45" fill="url(#coronaGrad)" />
+              <g stroke="#e0f2fe" stroke-width="1.5" opacity="0.7">
+                <line x1="50" y1="4" x2="50" y2="16" />
+                <line x1="50" y1="84" x2="50" y2="96" />
+                <line x1="4" y1="50" x2="16" y2="50" />
+                <line x1="84" y1="50" x2="96" y2="50" />
+                <line x1="18" y1="18" x2="26" y2="26" />
+                <line x1="74" y1="74" x2="82" y2="82" />
+                <line x1="82" y1="18" x2="74" y2="26" />
+                <line x1="26" y1="74" x2="18" y2="82" />
+              </g>
+              <!-- 태양을 완전히 가린 달 -->
+              <circle cx="50" cy="50" r="24" fill="#050814" stroke="#f8fafc" stroke-width="1.2" />
+            </svg>
+          `;
+
+        case 'annular-solar-eclipse': // 금환일식 (불의 고리)
+          return `
+            <svg viewBox="0 0 100 100" class="w-full h-full max-w-[90px] max-h-[90px]">
+              <circle cx="50" cy="50" r="38" fill="#f97316" opacity="0.22" />
+              <!-- 밝은 태양 고리 -->
+              <circle cx="50" cy="50" r="31" fill="#fbbf24" stroke="#fef08a" stroke-width="2" />
+              <!-- 안쪽을 가린 작은 달 (원지점 부근) -->
+              <circle cx="50" cy="50" r="23.5" fill="#090d1e" />
+            </svg>
+          `;
+
+        case 'total-lunar-eclipse': // 개기월식 (블러드문 + 지구 그림자 도식)
+          return `
+            <svg viewBox="0 0 100 100" class="w-full h-full max-w-[90px] max-h-[90px]">
+              <!-- 지구 본그림자 영역 표시 -->
+              <circle cx="50" cy="50" r="43" fill="#1e293b" opacity="0.45" stroke="#64748b" stroke-width="1" stroke-dasharray="3 3" />
+              <!-- 붉게 물든 보름달 (블러드문) -->
+              <defs>
+                <radialGradient id="bloodMoon" cx="45%" cy="45%" r="55%">
+                  <stop offset="0%" stop-color="#f87171" />
+                  <stop offset="65%" stop-color="#dc2626" />
+                  <stop offset="100%" stop-color="#7f1d1d" />
+                </radialGradient>
+              </defs>
+              <circle cx="50" cy="50" r="29" fill="url(#bloodMoon)" stroke="#fca5a5" stroke-width="1.2" />
+              <g fill="#7f1d1d" opacity="0.4">
+                <circle cx="42" cy="41" r="4" />
+                <circle cx="58" cy="46" r="5" />
+                <circle cx="47" cy="60" r="3.5" />
+              </g>
+            </svg>
+          `;
+
+        case 'synchronous-rotation': // 동주기 자전 (지구 중심 + 달이 항상 같은 면을 향함)
+          return `
+            <svg viewBox="0 0 100 100" class="w-full h-full max-w-[92px] max-h-[92px]">
+              <!-- 달 공전 궤도 -->
+              <circle cx="50" cy="50" r="34" fill="none" stroke="#64748b" stroke-width="1.3" stroke-dasharray="3 3" />
+              <!-- 중앙 지구 -->
+              <circle cx="50" cy="50" r="13" fill="#2563eb" stroke="#93c5fd" stroke-width="1.2" />
+              <path d="M44 45 Q50 42 54 47 Q57 53 50 56 Q43 54 44 45 Z" fill="#34d399" />
+              <!-- 4위치의 달 (항상 지구 쪽 면이 밝은 노란색 + 붉은 점 표시) -->
+              <!-- 위쪽 달 -->
+              <g transform="translate(50, 16)">
+                <circle r="7" fill="#334155" stroke="#cbd5e1" stroke-width="1" />
+                <path d="M -7 0 A 7 7 0 0 0 7 0 Z" fill="#fde047" />
+                <circle cx="0" cy="4" r="1.5" fill="#ef4444" />
+              </g>
+              <!-- 오른쪽 달 -->
+              <g transform="translate(84, 50)">
+                <circle r="7" fill="#334155" stroke="#cbd5e1" stroke-width="1" />
+                <path d="M 0 -7 A 7 7 0 0 0 0 7 Z" fill="#fde047" />
+                <circle cx="-4" cy="0" r="1.5" fill="#ef4444" />
+              </g>
+              <!-- 아래쪽 달 -->
+              <g transform="translate(50, 84)">
+                <circle r="7" fill="#334155" stroke="#cbd5e1" stroke-width="1" />
+                <path d="M -7 0 A 7 7 0 0 1 7 0 Z" fill="#fde047" />
+                <circle cx="0" cy="-4" r="1.5" fill="#ef4444" />
+              </g>
+              <!-- 왼쪽 달 -->
+              <g transform="translate(16, 50)">
+                <circle r="7" fill="#334155" stroke="#cbd5e1" stroke-width="1" />
+                <path d="M 0 -7 A 7 7 0 0 1 0 7 Z" fill="#fde047" />
+                <circle cx="4" cy="0" r="1.5" fill="#ef4444" />
+              </g>
+            </svg>
+          `;
+      }
+    }
+
+    // 12쌍 학습 개념 데이터
+    const ASTRONOMY_PAIRS = [
+      {
+        pairId: 1,
+        term: '삭',
+        badge: '음력 1일',
+        hint: '태양-달-지구 순 배열\n밤하늘에 보이지 않는 달',
+        svg: createMoonPhaseSVG('new')
+      },
+      {
+        pairId: 2,
+        term: '초승달',
+        badge: '음력 2~3일',
+        hint: '초저녁 서쪽 하늘\n오른쪽이 얇은 눈썹 달',
+        svg: createMoonPhaseSVG('waxing-crescent')
+      },
+      {
+        pairId: 3,
+        term: '상현달',
+        badge: '음력 7~8일',
+        hint: '자정 무렵 서쪽 하늘\n오른쪽이 밝은 반달',
+        svg: createMoonPhaseSVG('first-quarter')
+      },
+      {
+        pairId: 4,
+        term: '상현망간의 달',
+        badge: '음력 11~12일',
+        hint: '오른쪽이 볼록한 달\n보름달이 되기 전 단계',
+        svg: createMoonPhaseSVG('waxing-gibbous')
+      },
+      {
+        pairId: 5,
+        term: '망 (보름달)',
+        badge: '음력 15일',
+        hint: '태양-지구-달 순 배열\n밤새도록 둥글게 빛남',
+        svg: createMoonPhaseSVG('full')
+      },
+      {
+        pairId: 6,
+        term: '하현망간의 달',
+        badge: '음력 18~19일',
+        hint: '왼쪽이 볼록한 달\n보름달 이후 줄어드는 달',
+        svg: createMoonPhaseSVG('waning-gibbous')
+      },
+      {
+        pairId: 7,
+        term: '하현달',
+        badge: '음력 22~23일',
+        hint: '새벽 남쪽~동쪽 하늘\n왼쪽이 밝은 반달',
+        svg: createMoonPhaseSVG('third-quarter')
+      },
+      {
+        pairId: 8,
+        term: '그믐달',
+        badge: '음력 27~28일',
+        hint: '새벽 동쪽 하늘\n왼쪽이 얇은 눈썹 달',
+        svg: createMoonPhaseSVG('waning-crescent')
+      },
+      {
+        pairId: 9,
+        term: '개기일식',
+        badge: '일식 현상',
+        hint: '달이 태양을 완전히 가려\n태양의 코로나가 관측됨',
+        svg: createPhenomenonSVG('total-solar-eclipse')
+      },
+      {
+        pairId: 10,
+        term: '금환일식',
+        badge: '일식 현상',
+        hint: '달이 태양보다 작아 보여\n금반지 고리처럼 빛남',
+        svg: createPhenomenonSVG('annular-solar-eclipse')
+      },
+      {
+        pairId: 11,
+        term: '개기월식',
+        badge: '월식 현상',
+        hint: '지구의 본그림자 속 달이\n붉게 보이는 블러드문',
+        svg: createPhenomenonSVG('total-lunar-eclipse')
+      },
+      {
+        pairId: 12,
+        term: '동주기 자전',
+        badge: '달의 운동',
+        hint: '자전 주기 = 공전 주기\n항상 달의 같은 면만 보임',
+        svg: createPhenomenonSVG('synchronous-rotation')
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * 3. 게임 상태 관리 및 핵심 로직
+     * =========================================================================
+     */
+    const state = {
+      cards: [],
+      flippedCards: [],
+      matchedCount: 0,
+      moves: 0,
+      seconds: 0,
+      timerId: null,
+      isPlaying: false,
+      isLocked: false,
+      isPeeking: false,
+      isStudyMode: false,
+      peekUsed: false
+    };
+
+    // DOM 요소 캐싱
+    const cardGridEl = document.getElementById('cardGrid');
+    const timerDisplayEl = document.getElementById('timerDisplay');
+    const movesDisplayEl = document.getElementById('movesDisplay');
+    const matchesDisplayEl = document.getElementById('matchesDisplay');
+    const statusMessageEl = document.getElementById('statusMessage');
+    const peekBtn = document.getElementById('peekBtn');
+    const peekBtnText = document.getElementById('peekBtnText');
+    const studyToggleBtn = document.getElementById('studyToggleBtn');
+    const studyToggleText = document.getElementById('studyToggleText');
+    const restartBtn = document.getElementById('restartBtn');
+    const winModal = document.getElementById('winModal');
+    const playAgainBtn = document.getElementById('playAgainBtn');
+
+    // 밤하늘 별 배경 생성
+    function createStarfield() {
+      const container = document.getElementById('starsContainer');
+      const starCount = 75;
+      const fragment = document.createDocumentFragment();
+
+      for (let i = 0; i < starCount; i++) {
+        const star = document.createElement('div');
+        star.className = 'star';
+        const size = Math.random() * 2.4 + 1;
+        star.style.width = `${size}px`;
+        star.style.height = `${size}px`;
+        star.style.left = `${Math.random() * 100}%`;
+        star.style.top = `${Math.random() * 100}%`;
+        star.style.setProperty('--duration', `${(Math.random() * 3 + 2).toFixed(1)}s`);
+        star.style.setProperty('--delay', `${(Math.random() * 3).toFixed(1)}s`);
+        fragment.appendChild(star);
+      }
+      container.appendChild(fragment);
+    }
+
+    // Fisher-Yates 셔플 알고리즘
+    function shuffleArray(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // 시간 포맷 (MM:SS)
+    function formatTime(totalSeconds) {
+      const mins = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+      const secs = String(totalSeconds % 60).padStart(2, '0');
+      return `${mins}:${secs}`;
+    }
+
+    // 타이머 제어
+    function startTimer() {
+      if (state.timerId) return;
+      state.isPlaying = true;
+      state.timerId = setInterval(() => {
+        state.seconds++;
+        timerDisplayEl.textContent = formatTime(state.seconds);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (state.timerId) {
+        clearInterval(state.timerId);
+        state.timerId = null;
+      }
+      state.isPlaying = false;
+    }
+
+    // 상태 표시줄 업데이트
+    function updateStatsUI() {
+      timerDisplayEl.textContent = formatTime(state.seconds);
+      movesDisplayEl.textContent = `${state.moves}회`;
+      matchesDisplayEl.textContent = `${state.matchedCount} / 12`;
+    }
+
+    // 24장 덱 생성 (그림 12장 + 용어 12장)
+    function buildDeck() {
+      const deck = [];
+      ASTRONOMY_PAIRS.forEach((item) => {
+        // 1) 그림 카드
+        deck.push({
+          uid: `img-${item.pairId}`,
+          pairId: item.pairId,
+          type: 'image',
+          term: item.term,
+          badge: item.badge,
+          hint: item.hint,
+          svg: item.svg,
+          matched: false
+        });
+        // 2) 용어/설명 카드
+        deck.push({
+          uid: `term-${item.pairId}`,
+          pairId: item.pairId,
+          type: 'term',
+          term: item.term,
+          badge: item.badge,
+          hint: item.hint,
+          svg: item.svg,
+          matched: false
+        });
+      });
+      return shuffleArray(deck);
+    }
+
+    // 카드 DOM 생성 및 보드 렌더링
+    function renderBoard() {
+      cardGridEl.innerHTML = '';
+      const fragment = document.createDocumentFragment();
+
+      state.cards.forEach((card, index) => {
+        const scene = document.createElement('div');
+        scene.className = 'card-scene';
+        scene.dataset.index = index;
+        scene.dataset.pairId = card.pairId;
+        scene.setAttribute('role', 'gridcell');
+        scene.setAttribute('tabindex', '0');
+        scene.setAttribute('aria-label', `${index + 1}번 카드`);
+
+        // 카드 뒷면 (달 & 별 우주 문양)
+        const backFace = `
+          <div class="card-face card-back">
+            <div class="flex flex-col items-center justify-center gap-1.5 opacity-85">
+              <svg class="w-8 h-8 sm:w-10 sm:h-10 text-amber-300/80" viewBox="0 0 36 36" fill="none">
+                <path d="M24.5 23.5C18.7 23.5 14 18.8 14 13C14 10.6 14.8 8.4 16.2 6.6C11.4 7.7 7.8 12 7.8 17.2C7.8 23.2 12.7 28 18.7 28C23.4 28 27.4 25 28.9 20.8C27.6 22.5 26.1 23.5 24.5 23.5Z" fill="currentColor" />
+                <circle cx="25" cy="9" r="1.4" fill="#fde047" />
+                <circle cx="29" cy="14" r="1" fill="#fde047" />
+                <circle cx="21" cy="13" r="0.9" fill="#ffffff" />
+              </svg>
+              <span class="text-[10px] sm:text-xs font-bold tracking-widest text-slate-400/80 uppercase">MOON</span>
+            </div>
+          </div>
+        `;
+
+        // 카드 앞면 (그림 카드 vs 용어 카드)
+        let frontContent = '';
+        if (card.type === 'image') {
+          frontContent = `
+            <div class="card-face card-front type-image">
+              <span class="absolute top-1.5 left-2 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200 border border-indigo-400/20">
+                관측 그림
+              </span>
+              <span class="matched-check hidden absolute top-1.5 right-2 text-emerald-400 text-xs sm:text-sm font-bold">✔</span>
+              <div class="flex-1 w-full flex items-center justify-center pt-3">
+                ${card.svg}
+              </div>
+            </div>
+          `;
+        } else {
+          frontContent = `
+            <div class="card-face card-front type-term">
+              <span class="absolute top-1.5 left-2 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/25">
+                ${card.badge}
+              </span>
+              <span class="matched-check hidden absolute top-1.5 right-2 text-emerald-400 text-xs sm:text-sm font-bold">✔</span>
+              <div class="flex flex-col items-center justify-center px-1.5 pt-3">
+                <h3 class="text-sm sm:text-base lg:text-lg font-extrabold text-amber-300 leading-snug break-keep mb-1">
+                  ${card.term}
+                </h3>
+                <p class="text-[10px] sm:text-[11px] lg:text-xs text-slate-300 leading-tight whitespace-pre-line break-keep">
+                  ${card.hint}
+                </p>
+              </div>
+            </div>
+          `;
+        }
+
+        scene.innerHTML = `<div class="card-inner">${backFace}${frontContent}</div>`;
+
+        // 클릭 및 키보드(Enter/Space) 이벤트
+        scene.addEventListener('click', () => handleCardClick(index));
+        scene.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleCardClick(index);
+          }
+        });
+
+        fragment.appendChild(scene);
+      });
+
+      cardGridEl.appendChild(fragment);
+    }
+
+    // 카드 클릭 처리
+    function handleCardClick(index) {
+      if (state.isLocked || state.isPeeking || state.isStudyMode) return;
+
+      const card = state.cards[index];
+      const cardEl = cardGridEl.children[index];
+
+      // 이미 맞췄거나 현재 뒤집혀 있는 카드 무시
+      if (card.matched || state.flippedCards.some((item) => item.index === index)) {
+        return;
+      }
+
+      // 첫 클릭 시 타이머 시작
+      if (!state.isPlaying && state.matchedCount < 12) {
+        startTimer();
+      }
+
+      // 카드 뒤집기
+      sfx.playFlip();
+      cardEl.classList.add('is-flipped');
+      state.flippedCards.push({ index, card, el: cardEl });
+
+      // 2장이 선택되면 매칭 판별
+      if (state.flippedCards.length === 2) {
+        state.moves++;
+        updateStatsUI();
+        checkForMatch();
+      }
+    }
+
+    // 두 카드 일치 여부 판별
+    function checkForMatch() {
+      state.isLocked = true;
+      const [first, second] = state.flippedCards;
+
+      const isMatch =
+        first.card.pairId === second.card.pairId &&
+        first.card.type !== second.card.type;
+
+      if (isMatch) {
+        // 정답 처리
+        setTimeout(() => {
+          sfx.playMatch();
+          first.card.matched = true;
+          second.card.matched = true;
+
+          first.el.classList.add('is-matched');
+          second.el.classList.add('is-matched');
+
+          // 체크 아이콘 표시
+          first.el.querySelector('.matched-check')?.classList.remove('hidden');
+          second.el.querySelector('.matched-check')?.classList.remove('hidden');
+
+          state.matchedCount++;
+          state.flippedCards = [];
+          state.isLocked = false;
+          updateStatsUI();
+
+          statusMessageEl.innerHTML = `🎉 <strong>[${first.card.term}]</strong> 짝을 맞췄습니다! (${first.card.badge})`;
+
+          // 12쌍 모두 완료 시
+          if (state.matchedCount === 12) {
+            handleGameWin();
+          }
+        }, 320);
+      } else {
+        // 오답 처리
+        setTimeout(() => {
+          sfx.playWrong();
+          first.el.classList.add('is-wrong');
+          second.el.classList.add('is-wrong');
+          statusMessageEl.textContent = '❌ 그림과 용어가 일치하지 않습니다. 위치를 잘 기억해 보세요!';
+        }, 420);
+
+        setTimeout(() => {
+          first.el.classList.remove('is-flipped', 'is-wrong');
+          second.el.classList.remove('is-flipped', 'is-wrong');
+          state.flippedCards = [];
+          state.isLocked = false;
+        }, 1150);
+      }
+    }
+
+    // 3초 미리보기 기능
+    function handlePeek() {
+      if (state.isLocked || state.isPeeking || state.isStudyMode || state.matchedCount === 12) return;
+
+      state.isPeeking = true;
+      peekBtn.disabled = true;
+      sfx.playFlip();
+
+      // 현재 선택 중이던 카드 초기화
+      state.flippedCards = [];
+
+      const allScenes = Array.from(cardGridEl.children);
+      allScenes.forEach((el) => el.classList.add('is-flipped'));
+
+      let countdown = 3;
+      peekBtnText.textContent = `미리보기 (${countdown}초)`;
+      statusMessageEl.textContent = '👀 3초 동안 모든 카드를 보여줍니다. 위치를 기억하세요!';
+
+      const peekInterval = setInterval(() => {
+        countdown--;
+        if (countdown > 0) {
+          peekBtnText.textContent = `미리보기 (${countdown}초)`;
+        } else {
+          clearInterval(peekInterval);
+          allScenes.forEach((el, idx) => {
+            if (!state.cards[idx].matched) {
+              el.classList.remove('is-flipped');
+            }
+          });
+          state.isPeeking = false;
+          peekBtn.disabled = false;
+          peekBtnText.textContent = '3초 미리보기';
+          statusMessageEl.textContent = '💡 이제 짝이 맞는 그림과 용어 카드를 찾아보세요!';
+        }
+      }, 1000);
+    }
+
+    // 정답 전체 보기 토글 (학습 확인 모드)
+    function toggleStudyMode() {
+      if (state.isPeeking || state.isLocked) return;
+
+      state.isStudyMode = !state.isStudyMode;
+      const allScenes = Array.from(cardGridEl.children);
+
+      if (state.isStudyMode) {
+        // 선택 중이던 카드 비우기
+        state.flippedCards = [];
+        allScenes.forEach((el) => el.classList.add('is-flipped'));
+        studyToggleBtn.classList.remove('bg-slate-800', 'text-slate-200');
+        studyToggleBtn.classList.add('bg-emerald-600', 'text-white', 'border-emerald-400');
+        studyToggleText.textContent = '게임으로 복귀';
+        peekBtn.disabled = true;
+        statusMessageEl.textContent = '📖 정답 확인 모드입니다. 그림과 용어를 학습한 뒤 [게임으로 복귀]를 누르세요.';
+      } else {
+        allScenes.forEach((el, idx) => {
+          if (!state.cards[idx].matched) {
+            el.classList.remove('is-flipped');
+          }
+        });
+        studyToggleBtn.classList.add('bg-slate-800', 'text-slate-200');
+        studyToggleBtn.classList.remove('bg-emerald-600', 'text-white', 'border-emerald-400');
+        studyToggleText.textContent = '정답 확인';
+        peekBtn.disabled = false;
+        statusMessageEl.textContent = '💡 다시 게임이 진행됩니다. 카드를 뒤집어 짝을 맞춰보세요!';
+      }
+    }
+
+    // 게임 클리어 처리
+    function handleGameWin() {
+      stopTimer();
+      sfx.playWin();
+
+      // 별점 계산 (시도 횟수 기준)
+      let stars = '⭐⭐⭐';
+      if (state.moves > 28) {
+        stars = '⭐';
+      } else if (state.moves > 20) {
+        stars = '⭐⭐';
+      }
+
+      document.getElementById('starRating').textContent = stars;
+      document.getElementById('finalTime').textContent = formatTime(state.seconds);
+      document.getElementById('finalMoves').textContent = `${state.moves}회`;
+
+      setTimeout(() => {
+        winModal.classList.remove('hidden');
+        winModal.classList.add('flex');
+      }, 450);
+    }
+
+    // 새 게임 초기화
+    function initGame() {
+      stopTimer();
+      state.cards = buildDeck();
+      state.flippedCards = [];
+      state.matchedCount = 0;
+      state.moves = 0;
+      state.seconds = 0;
+      state.isPlaying = false;
+      state.isLocked = false;
+      state.isPeeking = false;
+      state.isStudyMode = false;
+
+      // 버튼 상태 복구
+      peekBtn.disabled = false;
+      peekBtnText.textContent = '3초 미리보기';
+      studyToggleBtn.classList.add('bg-slate-800', 'text-slate-200');
+      studyToggleBtn.classList.remove('bg-emerald-600', 'text-white', 'border-emerald-400');
+      studyToggleText.textContent = '정답 확인';
+
+      // 모달 숨김
+      winModal.classList.add('hidden');
+      winModal.classList.remove('flex');
+
+      statusMessageEl.textContent = '💡 카드를 클릭하여 뒤집어 보세요. 그림과 알맞은 천문 용어를 짝지으면 성공입니다!';
+      updateStatsUI();
+      renderBoard();
+    }
+
+    // 음소거 버튼 동기화
+    function handleMuteToggle() {
+      const isMuted = sfx.toggleMute();
+      document.querySelectorAll('.sound-icon').forEach((icon) => {
+        icon.textContent = isMuted ? '🔇' : '🔊';
+      });
+    }
+
+    // 이벤트 리스너 등록
+    peekBtn.addEventListener('click', handlePeek);
+    studyToggleBtn.addEventListener('click', toggleStudyMode);
+    restartBtn.addEventListener('click', () => {
+      sfx.playFlip();
+      initGame();
+    });
+    playAgainBtn.addEventListener('click', () => {
+      sfx.playFlip();
+      initGame();
+    });
+    document.getElementById('muteBtnMobile').addEventListener('click', handleMuteToggle);
+    document.getElementById('muteBtnDesktop').addEventListener('click', handleMuteToggle);
+
+    // 페이지 로드 시 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      createStarfield();
+      initGame();
+    });
+  </script>
+</body>
+</html>
